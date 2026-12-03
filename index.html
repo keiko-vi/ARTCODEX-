@@ -2,11 +2,164 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="refresh" content="0; url=./Manual%20de%20Usuario%20-%20Sistema%20Ambar%20v3-2.pdf">
-  <title>Manual de Usuario - Sistema Ámbar</title>
-  <script>
-    window.location.replace("./Manual%20de%20Usuario%20-%20Sistema%20Ambar%20v3-2.pdf");
-  </script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Manual de Usuario - Sistema Ámbar (Libro)</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/page-flip@2.0.7/dist/js/page-flip.browser.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #1a1625;
+      color: #fff;
+      font-family: system-ui, -apple-system, sans-serif;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    header {
+      background: #2b2140;
+      padding: 10px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #3f315c;
+      font-size: 14px;
+    }
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    button, a.btn {
+      background: #5b3cc4;
+      color: #fff;
+      border: none;
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 13px;
+      text-decoration: none;
+    }
+    button:hover, a.btn:hover { background: #704ce0; }
+    #viewer {
+      flex: 1;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 12px;
+      overflow: hidden;
+    }
+    .page {
+      background: #fff;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.45);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      overflow: hidden;
+    }
+    .page canvas {
+      width: 100% !important;
+      height: 100% !important;
+      object-fit: contain;
+    }
+    #loader {
+      position: fixed;
+      inset: 0;
+      background: #1a1625;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 12px;
+      z-index: 10;
+    }
+  </style>
 </head>
-<body></body>
+<body>
+  <div id="loader">
+    <p id="status">Cargando manual en formato libro...</p>
+  </div>
+
+  <header>
+    <strong>Manual de Usuario — Sistema Ámbar</strong>
+    <div class="controls">
+      <button id="prevBtn">◀ Anterior</button>
+      <span id="pageInfo">Página 1</span>
+      <button id="nextBtn">Siguiente ▶</button>
+      <a class="btn" href="./Manual%20de%20Usuario%20-%20Sistema%20Ambar%20v3-2.pdf" target="_blank">PDF Original</a>
+    </div>
+  </header>
+
+  <div id="viewer">
+    <div id="book"></div>
+  </div>
+
+  <script>
+    const pdfUrl = "./Manual%20de%20Usuario%20-%20Sistema%20Ambar%20v3-2.pdf";
+    pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+
+    async function initFlipbook() {
+      const pdf = await pdfjsLib.getDocument(pdfUrl).promise;
+      const totalPages = pdf.numPages;
+      const bookEl = document.getElementById("book");
+      const statusEl = document.getElementById("status");
+
+      const firstPage = await pdf.getPage(1);
+      const baseViewport = firstPage.getViewport({ scale: 1 });
+      const ratio = baseViewport.width / baseViewport.height;
+
+      const availH = window.innerHeight - 85;
+      const isMobile = window.innerWidth < 768;
+      const pageH = Math.min(availH, 680);
+      const pageW = Math.round(pageH * ratio);
+
+      for (let i = 1; i <= totalPages; i++) {
+        statusEl.textContent = `Preparando página ${i} de ${totalPages}...`;
+        const page = await pdf.getPage(i);
+        const viewport = page.getViewport({ scale: 1.4 });
+
+        const pageDiv = document.createElement("div");
+        pageDiv.className = "page";
+        const canvas = document.createElement("canvas");
+        canvas.width = viewport.width;
+        canvas.height = viewport.height;
+
+        await page.render({ canvasContext: canvas.getContext("2d"), viewport }).promise;
+        pageDiv.appendChild(canvas);
+        bookEl.appendChild(pageDiv);
+      }
+
+      const pageFlip = new St.PageFlip(bookEl, {
+        width: pageW,
+        height: pageH,
+        size: "stretch",
+        minWidth: 260,
+        maxWidth: 650,
+        minHeight: 360,
+        maxHeight: 850,
+        showCover: true,
+        usePortrait: isMobile,
+        mobileScrollSupport: false
+      });
+
+      pageFlip.loadFromHTML(document.querySelectorAll(".page"));
+      document.getElementById("loader").style.display = "none";
+
+      const updateInfo = () => {
+        const current = pageFlip.getCurrentPageIndex() + 1;
+        document.getElementById("pageInfo").textContent = `Página ${current} de ${totalPages}`;
+      };
+      updateInfo();
+
+      pageFlip.on("flip", updateInfo);
+      document.getElementById("prevBtn").onclick = () => pageFlip.flipPrev();
+      document.getElementById("nextBtn").onclick = () => pageFlip.flipNext();
+    }
+
+    initFlipbook().catch(err => {
+      document.getElementById("status").textContent = "Error al cargar el manual: " + err.message;
+    });
+  </script>
+</body>
 </html>
